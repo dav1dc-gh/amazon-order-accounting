@@ -76,9 +76,14 @@ def show_year_summary(df: pd.DataFrame, year: int) -> None:
     order_count = year_df["Order ID"].nunique()
     line_items = len(year_df)
     total_spend = year_df["Total Amount"].sum()
-    total_tax = year_df["Unit Price Tax"].sum()
-    total_shipping = year_df["Shipping Charge"].sum()
-    total_discounts = year_df["Total Discounts"].sum()
+
+    # Exclude cancelled/returned rows ($0 total) from the breakdown
+    charged = year_df[year_df["Total Amount"] != 0]
+    subtotal = (charged["Unit Price"] * charged["Original Quantity"]).sum()
+    total_tax = (charged["Unit Price Tax"] * charged["Original Quantity"]).sum()
+    total_shipping = charged["Shipping Charge"].sum()
+    total_discounts = charged["Total Discounts"].sum()
+    other = total_spend - (subtotal + total_tax + total_shipping + total_discounts)
 
     print(f"\n{'=' * 50}")
     print(f"  Amazon Order Summary for {year}")
@@ -87,10 +92,12 @@ def show_year_summary(df: pd.DataFrame, year: int) -> None:
     print(f"  Line items:      {line_items}")
     print(f"  Currency:        {year_df['Currency'].mode().iloc[0]}")
     print(f"{'─' * 50}")
-    print(f"  Subtotal (pre-tax):  ${year_df['Unit Price'].sum():>10,.2f}")
+    print(f"  Subtotal (pre-tax):  ${subtotal:>10,.2f}")
     print(f"  Tax:                 ${total_tax:>10,.2f}")
     print(f"  Shipping:            ${total_shipping:>10,.2f}")
     print(f"  Discounts:           ${total_discounts:>10,.2f}")
+    if abs(other) >= 0.01:
+        print(f"  Other (duties/fees): ${other:>10,.2f}")
     print(f"{'─' * 50}")
     print(f"  Total spend:         ${total_spend:>10,.2f}")
     print(f"{'=' * 50}\n")
